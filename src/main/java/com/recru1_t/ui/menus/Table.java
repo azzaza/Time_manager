@@ -37,7 +37,7 @@ public class Table implements Menu {
         ComboBox<String> yearComboBox = new ComboBox<>();
         ObservableList<String> years = yearComboBox.getItems();
         int currentYear = java.time.LocalDate.now().getYear();
-        for (int i = currentYear - 1; i <= 2030; i++) {
+        for (int i = currentYear - 1; i <= currentYear + 5; i++) {
             years.add(Integer.toString(i));
         }
         yearComboBox.getSelectionModel().select(Integer.toString(currentYear));
@@ -45,36 +45,28 @@ public class Table implements Menu {
 
 
 
-        WorkMonth workMonth = dataSaver.getWorkMonth(java.time.LocalDate.now().getMonthValue(), currentYear);  
-       
-        WeekTableView table = new WeekTableView(java.time.LocalDate.now().getMonthValue(), currentYear, workMonth);
-
-
-
-        monthComboBox.setOnAction(e -> {
+        Runnable refreshTable = () -> {
             int selectedMonth = monthComboBox.getSelectionModel().getSelectedIndex() + 1;
-            int selectedYear = Integer.parseInt(yearComboBox.getSelectionModel().getSelectedItem());
-            WorkMonth newWorkMonth = dataSaver.getWorkMonth(selectedMonth, selectedYear);  
-
-            WeekTableView newTable = new WeekTableView(selectedMonth, selectedYear,newWorkMonth);
-
-            pane.setCenter(newTable);
+            String selectedYearText = yearComboBox.getSelectionModel().getSelectedItem();
+            if (selectedMonth < 1 || selectedYearText == null) return;
+            int selectedYear = Integer.parseInt(selectedYearText);
+            try {
+                WorkMonth workMonth = dataSaver.getWorkMonth(selectedMonth, selectedYear);
+                pane.setCenter(new WeekTableView(selectedMonth, selectedYear, workMonth));
+            } catch (IllegalStateException ex) {
+                pane.setCenter(new Label("Could not load work records. Check the data file."));
+            }
+        };
+        monthComboBox.setOnAction(e -> refreshTable.run());
+        yearComboBox.setOnAction(e -> refreshTable.run());
+        stage.sceneProperty().addListener((obs, previous, current) -> {
+            if (current != null && current == pane.getScene()) refreshTable.run();
         });
-
-        yearComboBox.setOnAction(e -> {
-            int selectedMonth = monthComboBox.getSelectionModel().getSelectedIndex() + 1;
-            int selectedYear = Integer.parseInt(yearComboBox.getSelectionModel().getSelectedItem());
-            WorkMonth newWorkMonth = dataSaver.getWorkMonth(selectedMonth, selectedYear);  
-
-            WeekTableView newTable = new WeekTableView(selectedMonth, selectedYear,newWorkMonth);
-            
-            pane.setCenter(newTable);
-        });
+        refreshTable.run();
 
         selectBox.getChildren().addAll(seletctMonth, monthComboBox, selectYear, yearComboBox);
         selectBox.setStyle("-fx-padding: 10px;");
         pane.setTop(selectBox);
-        pane.setCenter(table);
         return pane;
     }
 

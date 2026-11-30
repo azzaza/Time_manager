@@ -22,9 +22,6 @@ public class WeekCalc {
         // Map week number -> start date (Monday)
          List<Integer> weeks = new ArrayList<>();
         LocalDate current = firstDay.with(DayOfWeek.MONDAY);
-        if (current.isBefore(firstDay)) {
-            current = current.plusWeeks(1);
-        }
         while (!current.isAfter(lastDay)) {
             weeks.add(current.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR));
             current = current.plusWeeks(1);

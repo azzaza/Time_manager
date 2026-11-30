@@ -22,16 +22,20 @@ public class DayDeserializer extends StdDeserializer<WorkDay> {
     }
 
     @Override
-    public WorkDay deserialize(JsonParser parser, DeserializationContext deserializer) {
+    public WorkDay deserialize(JsonParser parser, DeserializationContext deserializer) throws IOException {
         ObjectCodec codec = parser.getCodec();
-        try {
             JsonNode node = codec.readTree(parser);
+            if (!node.isObject() || !node.path("startHour").isInt() || !node.path("startMinute").isInt()
+                    || !node.path("endHour").isInt() || !node.path("endMinute").isInt()
+                    || !node.path("absence").isTextual() || node.path("date").isMissingNode()
+                    || node.path("date").isNull()) {
+                throw new IOException("Invalid work day structure");
+            }
             int startHour = node.get("startHour").asInt();
             int startMinute = node.get("startMinute").asInt();
             int endHour = node.get("endHour").asInt();
             int endMinute = node.get("endMinute").asInt();
 
-            System.out.println("Deserializing WorkDay: " + node.toString());
             LocalDate date = codec.treeToValue(node.get("date"), LocalDate.class);
             Absence absence = Absence.valueOf(node.get("absence").asText());
             if (absence != Absence.NONE) {
@@ -40,12 +44,6 @@ public class DayDeserializer extends StdDeserializer<WorkDay> {
                 return new WorkDay(startHour, startMinute, endHour, endMinute, date);
             }
 
-           
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-
-        return null;
     }
 
 }

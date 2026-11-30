@@ -65,83 +65,76 @@ public class Add implements Menu {
         Label absenceLabel = new Label("Select Absence:");
         absenceBox.getChildren().addAll(absenceLabel);
 
-        ObservableList<String> absenceOptions = javafx.collections.FXCollections.observableArrayList();
+        ObservableList<Absence> absenceOptions = javafx.collections.FXCollections.observableArrayList();
         for (Absence abs : Absence.values()) {
-            absenceOptions.add(abs.getDescription());
+            absenceOptions.add(abs);
         }
 
-        ComboBox<String> absenceComboBox = new ComboBox<String>(absenceOptions);
-        absenceComboBox.getSelectionModel().select(Absence.NONE.getDescription());
+        ComboBox<Absence> absenceComboBox = new ComboBox<>(absenceOptions);
+        absenceComboBox.setConverter(new javafx.util.StringConverter<Absence>() {
+            @Override public String toString(Absence value) {
+                return value == null ? "" : value.getDescription();
+            }
+            @Override public Absence fromString(String value) {
+                throw new UnsupportedOperationException("The absence selector is not editable");
+            }
+        });
+        absenceComboBox.getSelectionModel().select(Absence.NONE);
         absenceBox.getChildren().add(absenceComboBox);
 
         Label confirmLabel = new Label(datePicker.getValue() + " " + startTimeTextField.getText() + " - "
                 + endTimeTextField.getText());
         Button confirmButton = new Button("Confirm");
-        if (startTimeTextField.getText().isEmpty() || endTimeTextField.getText().isEmpty()) {
-            confirmLabel.setText("Please select date, start time and end time.");
-            confirmButton.setDisable(true);
-        }
-
-        startTimeTextField.textProperty().addListener((obs, oldVal, newVal) -> {
-            if (!newVal.isEmpty() && !endTimeTextField.getText().isEmpty()
-                    && absenceComboBox.getValue().equals(Absence.NONE.getDescription())) {
-                confirmLabel.setText(datePicker.getValue() + " " + startTimeTextField.getText() + " - "
-                        + endTimeTextField.getText());
-                confirmButton.setDisable(false);
-            } else {
-                confirmLabel.setText("Please select date, start time and end time.");
+        Runnable updateConfirmation = () -> {
+            if (datePicker.getValue() == null) {
+                confirmLabel.setText("Please select a date.");
                 confirmButton.setDisable(true);
-            }
-        });
-        endTimeTextField.textProperty().addListener((obs, oldVal, newVal) -> {
-            if (!newVal.isEmpty() && !startTimeTextField.getText().isEmpty()
-                    && absenceComboBox.getValue().equals(Absence.NONE.getDescription())) {
-                confirmLabel.setText(datePicker.getValue() + " " + startTimeTextField.getText() + " - "
-                        + endTimeTextField.getText());
-                confirmButton.setDisable(false);
-            } else {
-                confirmLabel.setText("Please select date, start time and end time.");
-                confirmButton.setDisable(true);
-            }
-        });
-        absenceComboBox.valueProperty().addListener((obs, oldVal, newVal) -> {
-            if (newVal.equals(Absence.NONE.getDescription())) {
-                if (!startTimeTextField.getText().isEmpty() && !endTimeTextField.getText().isEmpty()) {
-                    confirmLabel.setText(datePicker.getValue() + " " + startTimeTextField.getText() + " - "
-                            + endTimeTextField.getText());
-                    confirmButton.setDisable(false);
-                } else {
-                    confirmLabel.setText("Please select date, start time and end time.");
-                    confirmButton.setDisable(true);
-                }
-            } else {
-                confirmLabel.setText(datePicker.getValue() + " " + newVal);
-                confirmButton.setDisable(false);
-            }
-        });
-
-        confirmButton.setOnAction(e -> {
-            if (!absenceComboBox.getValue().equals(Absence.NONE.getDescription())) {
-                // Handle absence case
-                WorkDay workDay = new WorkDay(Absence.valueOf(absenceComboBox.getValue().toUpperCase()),
-                        datePicker.getValue());
-                // For now, just clear the fields and disable the button
-                absenceComboBox.getSelectionModel().select(Absence.NONE.getDescription());
-                startTimeTextField.clear();
-                endTimeTextField.clear();
-                confirmButton.setDisable(true);
-                dataSaver.addWorkDay(workDay);
                 return;
             }
-            // datePicker.setValue(null);
-            WorkDay workDay = new WorkDay(Integer.parseInt(startTimeTextField.getText(0, 2)),
-                    Integer.parseInt(startTimeTextField.getText(3, 5)),
-                    Integer.parseInt(endTimeTextField.getText(0, 2)),
-                    Integer.parseInt(endTimeTextField.getText(3, 5)), datePicker.getValue());
-            startTimeTextField.clear();
-            endTimeTextField.clear();
-            confirmButton.setDisable(true);
-            dataSaver.addWorkDay(workDay);
+            if (absenceComboBox.getValue() != Absence.NONE) {
+                confirmLabel.setText(datePicker.getValue() + " " + absenceComboBox.getValue().getDescription());
+                confirmButton.setDisable(false);
+                return;
+            }
+            try {
+                String start = startTimeTextField.getText();
+                String end = endTimeTextField.getText();
+                if (!start.matches("\\d{2}:\\d{2}") || !end.matches("\\d{2}:\\d{2}")) {
+                    throw new IllegalArgumentException();
+                }
+                java.time.LocalTime startTime = java.time.LocalTime.parse(start);
+                java.time.LocalTime endTime = java.time.LocalTime.parse(end);
+                if (endTime.isBefore(startTime)) throw new IllegalArgumentException();
+                confirmLabel.setText(datePicker.getValue() + " " + start + " - " + end);
+                confirmButton.setDisable(false);
+            } catch (java.time.DateTimeException | IllegalArgumentException ex) {
+                confirmLabel.setText("Enter valid times as HH:mm; overnight shifts are not supported.");
+                confirmButton.setDisable(true);
+            }
+        };
+        startTimeTextField.textProperty().addListener((obs, oldVal, newVal) -> updateConfirmation.run());
+        endTimeTextField.textProperty().addListener((obs, oldVal, newVal) -> updateConfirmation.run());
+        absenceComboBox.valueProperty().addListener((obs, oldVal, newVal) -> updateConfirmation.run());
+        datePicker.valueProperty().addListener((obs, oldVal, newVal) -> updateConfirmation.run());
+        updateConfirmation.run();
+
+        confirmButton.setOnAction(e -> {
+            WorkDay workDay;
+            if (absenceComboBox.getValue() != Absence.NONE) {
+                workDay = new WorkDay(absenceComboBox.getValue(), datePicker.getValue());
+            } else {
+                java.time.LocalTime start = java.time.LocalTime.parse(startTimeTextField.getText());
+                java.time.LocalTime end = java.time.LocalTime.parse(endTimeTextField.getText());
+                workDay = new WorkDay(start.getHour(), start.getMinute(), end.getHour(), end.getMinute(), datePicker.getValue());
+            }
+            try {
+                dataSaver.addWorkDay(workDay);
+                absenceComboBox.getSelectionModel().select(Absence.NONE);
+                startTimeTextField.clear();
+                endTimeTextField.clear();
+            } catch (IllegalStateException ex) {
+                confirmLabel.setText("Could not save the entry. Check the data files and permissions.");
+            }
         });
 
         HBox confirmBox = new HBox(10);

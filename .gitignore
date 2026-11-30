@@ -1,4 +1,6 @@
 target/
+# Personal work records (existing tracked files remain tracked).
+/files/
 pom.xml.tag
 pom.xml.releaseBackup
 pom.xml.versionsBackup
