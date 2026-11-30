@@ -7,6 +7,32 @@ import org.junit.Test;
 import com.recru1_t.logik.json.JsonSave;
 
 public class DataSaverTest {
+    @Test public void failedSerializationPreservesExistingMonthFile() throws Exception {
+        int year = 9835;
+        Path directory = Paths.get("files", Integer.toString(year));
+        Path file = directory.resolve("10.json");
+        assertFalse("Test directory must not already exist", Files.exists(directory));
+        try {
+            JsonSave storage = new JsonSave();
+            new DataSaver().addWorkDay(new WorkDay(9, 0, 17, 0, LocalDate.of(year, 10, 1)));
+            byte[] original = Files.readAllBytes(file);
+            WorkMonth broken = new WorkMonth(10, year, new java.util.ArrayList<>()) {
+                @Override public java.util.List<WorkDay> getWorkDays() {
+                    throw new IllegalStateException("Simulated serialization failure");
+                }
+            };
+            try {
+                storage.saveWorkMonth(broken);
+                fail("Expected a serialization failure");
+            } catch (IllegalStateException expected) {
+                assertArrayEquals(original, Files.readAllBytes(file));
+                assertEquals(1, storage.loadWorkMonth(10, year).getWorkDays().size());
+            }
+        } finally {
+            Files.deleteIfExists(file);
+            Files.deleteIfExists(directory);
+        }
+    }
     @Test public void retryAfterWriteFailureDoesNotDuplicateDay() throws Exception {
         int year = 9834;
         Path directory = Paths.get("files", Integer.toString(year));

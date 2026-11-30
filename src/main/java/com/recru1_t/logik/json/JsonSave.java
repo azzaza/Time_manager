@@ -2,6 +2,9 @@
 package com.recru1_t.logik.json;
 
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.text.DateFormat;
 
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -27,16 +30,24 @@ public class JsonSave {
 
 
     public void saveWorkMonth(WorkMonth workMonth) {
+        Path temporaryFile = null;
         try {
-            String dirPath = String.format("files/%s", workMonth.getYear());
-            File dir = new File(dirPath);
-            if (!dir.exists()) {
-                dir.mkdirs();
-            }
-            String fullPath = filePath.formatted(workMonth.getYear(), workMonth.getMonth());
-            mapper.writerWithDefaultPrettyPrinter().writeValue(new File(fullPath), workMonth);
+            Path directory = Path.of("files", Integer.toString(workMonth.getYear()));
+            Files.createDirectories(directory);
+            Path destination = directory.resolve(workMonth.getMonth() + ".json");
+            temporaryFile = Files.createTempFile(directory, ".work-month-", ".tmp");
+            mapper.writerWithDefaultPrettyPrinter().writeValue(temporaryFile.toFile(), workMonth);
+            Files.move(temporaryFile, destination, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } catch (Exception e) {
             throw new IllegalStateException("Could not save work month", e);
+        } finally {
+            if (temporaryFile != null) {
+                try {
+                    Files.deleteIfExists(temporaryFile);
+                } catch (java.io.IOException ignored) {
+                    // A leftover temporary file must not mask the original save error.
+                }
+            }
         }
     }
     
