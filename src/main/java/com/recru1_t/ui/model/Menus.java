@@ -6,7 +6,7 @@ import com.recru1_t.ui.menus.Settings;
 import com.recru1_t.ui.menus.Table;
 
 public enum Menus {
-    ADD("Add", "Add Wrok Day", new Add()),
+    ADD("Add", "Add Work Day", new Add()),
     TABLE("Table", "View Work Days", new Table()),
     SETTINGS("Settings", "Application Settings", new Settings());
 

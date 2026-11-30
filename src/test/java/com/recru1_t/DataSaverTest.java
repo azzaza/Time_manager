@@ -1,0 +1,67 @@
+package com.recru1_t.logik;
+
+import static org.junit.Assert.*;
+import java.nio.file.*;
+import java.time.LocalDate;
+import org.junit.Test;
+import com.recru1_t.logik.json.JsonSave;
+
+public class DataSaverTest {
+    @Test public void addingAfterRestartPreservesExistingDays() throws Exception {
+        int year = 9831;
+        Path directory = Paths.get("files", Integer.toString(year));
+        assertFalse("Test directory must not already exist", Files.exists(directory));
+        try {
+            new DataSaver().addWorkDay(new WorkDay(9, 0, 17, 0, LocalDate.of(year, 10, 1)));
+            new DataSaver().addWorkDay(new WorkDay(9, 0, 16, 0, LocalDate.of(year, 10, 2)));
+            WorkMonth saved = new JsonSave().loadWorkMonth(10, year);
+            assertNotNull(saved);
+            assertEquals(2, saved.getWorkDays().size());
+            assertEquals(15, saved.getTotalWorkHours());
+        } finally {
+            Files.deleteIfExists(directory.resolve("10.json"));
+            Files.deleteIfExists(directory);
+        }
+    }
+
+    @Test public void unreadableMonthIsNotOverwritten() throws Exception {
+        int year = 9832;
+        Path directory = Paths.get("files", Integer.toString(year));
+        assertFalse("Test directory must not already exist", Files.exists(directory));
+        Path file = directory.resolve("10.json");
+        try {
+            Files.createDirectories(directory);
+            Files.writeString(file, "invalid json");
+            try {
+                new DataSaver().addWorkDay(new WorkDay(9, 0, 17, 0, LocalDate.of(year, 10, 1)));
+                fail("Expected a load failure");
+            } catch (IllegalStateException expected) {
+                assertEquals("invalid json", Files.readString(file));
+            }
+        } finally {
+            Files.deleteIfExists(file);
+            Files.deleteIfExists(directory);
+        }
+    }
+
+    @Test public void malformedMonthStructureIsNotOverwritten() throws Exception {
+        int year = 9833;
+        Path directory = Paths.get("files", Integer.toString(year));
+        assertFalse("Test directory must not already exist", Files.exists(directory));
+        Path file = directory.resolve("10.json");
+        String original = "{\"year\":9833,\"month\":10,\"workDays\":{}}";
+        try {
+            Files.createDirectories(directory);
+            Files.writeString(file, original);
+            try {
+                new DataSaver().addWorkDay(new WorkDay(9, 0, 17, 0, LocalDate.of(year, 10, 1)));
+                fail("Expected a load failure");
+            } catch (IllegalStateException expected) {
+                assertEquals(original, Files.readString(file));
+            }
+        } finally {
+            Files.deleteIfExists(file);
+            Files.deleteIfExists(directory);
+        }
+    }
+}

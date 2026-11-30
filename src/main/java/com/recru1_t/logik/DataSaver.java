@@ -18,7 +18,7 @@ public class DataSaver {
         int month = workDay.getDate().getMonthValue();
         int year = workDay.getDate().getYear();
         int key = year * 100 + month; // Unique key for each month-year combination
-        WorkMonth workMonth = workMonths.get(key);
+        WorkMonth workMonth = getWorkMonth(month, year);
         if (workMonth == null) {
             workMonth = new WorkMonth(month, year, new ArrayList<>());
             workMonths.put(key, workMonth);

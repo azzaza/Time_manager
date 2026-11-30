@@ -9,7 +9,6 @@ import javafx.scene.text.FontWeight;
 
 import java.time.*;
 import java.time.format.DateTimeFormatter;
-import java.time.temporal.WeekFields;
 import java.util.*;
 
 import com.recru1_t.logik.WorkDay;
@@ -23,7 +22,7 @@ public class WeekTableView extends GridPane {
     private final DateTimeFormatter dateFormatter = DateTimeFormatter.ofPattern("d.M.yyyy");
 
     // German weekday labels as in your image
-    private static final String[] WEEKDAYS = {"Mo", "Di", "Mi", "Do", "Fr", "Sa"};
+    private static final String[] WEEKDAYS = {"Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"};
 
     public WeekTableView(int month, int year, WorkMonth workMonth) {
         this.month = month;
@@ -61,7 +60,8 @@ public class WeekTableView extends GridPane {
     private void fillDynamicData(List<Integer> weekNumbers) {
         int col = 1;
         for (int week : weekNumbers) {
-            LocalDate monday = getMondayOfISOWeek(year, week);
+            LocalDate monday = YearMonth.of(year, month).atDay(1)
+                    .with(DayOfWeek.MONDAY).plusWeeks(col - 1);
             for (int i = 0; i < WEEKDAYS.length; i++) {
                 LocalDate date = monday.plusDays(i);
 
@@ -76,9 +76,13 @@ public class WeekTableView extends GridPane {
                 if (workMonth != null) {
                    WorkDay workDay = workMonth.getWorkDayByDate(date);
                     if (workDay != null) {
-                        timeStr = String.format("%02d:%02d - %02d:%02d",
-                                workDay.getStartHour(), workDay.getStartMinute(),
-                                workDay.getEndHour(), workDay.getEndMinute());
+                        if (workDay.getAbsence() != com.recru1_t.logik.Absence.NONE) {
+                            timeStr = workDay.getAbsence().getDescription();
+                        } else {
+                            timeStr = String.format("%02d:%02d - %02d:%02d",
+                                    workDay.getStartHour(), workDay.getStartMinute(),
+                                    workDay.getEndHour(), workDay.getEndMinute());
+                        }
                        
                     } 
                 }
@@ -98,12 +102,6 @@ public class WeekTableView extends GridPane {
     }
 
  
-
-    private LocalDate getMondayOfISOWeek(int year, int isoWeek) {
-        return LocalDate.ofYearDay(year, 4)
-                .with(WeekFields.ISO.weekOfWeekBasedYear(), isoWeek)
-                .with(WeekFields.ISO.dayOfWeek(), 1);
-    }
 
     private void addHeaderCell(String text, int col, int row) {
         Label label = new Label(text);

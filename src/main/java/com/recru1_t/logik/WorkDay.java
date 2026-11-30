@@ -34,6 +34,11 @@ public class WorkDay {
     }
 
     public WorkDay(int startHour, int startMinute, int endHour, int endMinute,LocalDate date) {
+        if (date == null || startHour < 0 || startHour > 23 || endHour < 0 || endHour > 23
+                || startMinute < 0 || startMinute > 59 || endMinute < 0 || endMinute > 59
+                || endHour * 60 + endMinute < startHour * 60 + startMinute) {
+            throw new IllegalArgumentException("Enter valid times within the same day");
+        }
       
         this.startHour = startHour;
         this.startMinute = startMinute;

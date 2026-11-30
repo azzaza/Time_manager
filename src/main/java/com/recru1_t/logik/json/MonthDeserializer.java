@@ -22,25 +22,21 @@ public class MonthDeserializer extends StdDeserializer<WorkMonth> {
     }
 
     @Override
-    public WorkMonth deserialize(JsonParser parser, DeserializationContext deserializer) {
+    public WorkMonth deserialize(JsonParser parser, DeserializationContext deserializer) throws IOException {
         WorkMonth month = new WorkMonth(0, 0, new ArrayList<WorkDay>());
         ObjectCodec codec = parser.getCodec();
-        try {
             JsonNode node = codec.readTree(parser);
+            if (!node.isObject() || !node.path("month").isInt() || !node.path("year").isInt()
+                    || !node.path("workDays").isArray()) {
+                throw new IOException("Invalid work month structure");
+            }
             month.setMonth(node.get("month").asInt());
             month.setYear(node.get("year").asInt());
             JsonNode workDaysNode = node.get("workDays");
-            if (workDaysNode.isArray()) {
-                for (JsonNode workDayNode : workDaysNode) {
-                    WorkDay workDay = codec.treeToValue(workDayNode, WorkDay.class);
-                    month.addWorkDay(workDay);
-                }
+            for (JsonNode workDayNode : workDaysNode) {
+                WorkDay workDay = codec.treeToValue(workDayNode, WorkDay.class);
+                month.addWorkDay(workDay);
             }
-           
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-        // try catch block
 
         return month;
     }

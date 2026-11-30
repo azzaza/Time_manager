@@ -36,7 +36,7 @@ public class JsonSave {
             String fullPath = filePath.formatted(workMonth.getYear(), workMonth.getMonth());
             mapper.writerWithDefaultPrettyPrinter().writeValue(new File(fullPath), workMonth);
         } catch (Exception e) {
-            e.printStackTrace();
+            throw new IllegalStateException("Could not save work month", e);
         }
     }
     
@@ -46,11 +46,15 @@ public class JsonSave {
             String fullPath = filePath.formatted(year, month);
             File file = new File(fullPath);
             if (file.exists()) {
-                return mapper.readValue(file, new TypeReference<WorkMonth>() {
+                WorkMonth result = mapper.readValue(file, new TypeReference<WorkMonth>() {
                 });
+                if (result.getMonth() != month || result.getYear() != year) {
+                    throw new IllegalStateException("Work month does not match its file name");
+                }
+                return result;
             }
         } catch (Exception e) {
-            e.printStackTrace();
+            throw new IllegalStateException("Could not load work month", e);
         }
         return null;
     }
