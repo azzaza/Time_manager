@@ -7,6 +7,31 @@ import org.junit.Test;
 import com.recru1_t.logik.json.JsonSave;
 
 public class DataSaverTest {
+    @Test public void retryAfterWriteFailureDoesNotDuplicateDay() throws Exception {
+        int year = 9834;
+        Path directory = Paths.get("files", Integer.toString(year));
+        Path file = directory.resolve("10.json");
+        assertFalse("Test directory must not already exist", Files.exists(directory));
+        try {
+            DataSaver saver = new DataSaver();
+            saver.addWorkDay(new WorkDay(9, 0, 17, 0, LocalDate.of(year, 10, 1)));
+            Files.delete(file);
+            Files.createDirectory(file);
+            WorkDay entry = new WorkDay(9, 0, 16, 0, LocalDate.of(year, 10, 2));
+            try {
+                saver.addWorkDay(entry);
+                fail("Expected a write failure");
+            } catch (IllegalStateException expected) {
+                assertEquals(1, saver.getWorkMonth(10, year).getWorkDays().size());
+            }
+            Files.delete(file);
+            saver.addWorkDay(entry);
+            assertEquals(2, new JsonSave().loadWorkMonth(10, year).getWorkDays().size());
+        } finally {
+            Files.deleteIfExists(file);
+            Files.deleteIfExists(directory);
+        }
+    }
     @Test public void addingAfterRestartPreservesExistingDays() throws Exception {
         int year = 9831;
         Path directory = Paths.get("files", Integer.toString(year));
